@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProjectStatus(status) {
+      return status in ['PLANNING', 'ACTIVE', 'PAUSED', 'COMPLETED'];
+    }
+
+    function isValidWorkerSpecialty(specialty) {
+      return specialty in [
+        'MANDOR',
+        'TUKANG_BATU',
+        'TUKANG_KAYU',
+        'TUKANG_BESI',
+        'TUKANG_LISTRIK',
+        'TUKANG_CAT',
+        'KENEK'
+      ];
+    }
+
+    function isValidWorkerStatus(status) {
+      return status in ['AVAILABLE', 'ON_SITE', 'OFF_DUTY'];
+    }
+
+    function isValidShiftLabel(shift) {
+      return shift in ['PAGI_SORE', 'LEMBUR', 'SETENGAH_HARI'];
+    }
+
+    function isValidAttendanceStatus(status) {
+      return status in ['SCHEDULED', 'HADIR', 'IZIN', 'SELESAI'];
+    }
+
+    function isValidMilestoneTag(tag) {
+      return tag in ['PONDASI', 'STRUKTUR', 'DINDING', 'ATAP', 'MEP', 'FINISHING'];
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 80)) &&
+             data.status is string && isValidProjectStatus(data.status) &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             (!('targetDate' in data) || (data.targetDate is string && data.targetDate.size() <= 20)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorker(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.specialty is string && isValidWorkerSpecialty(data.specialty) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             data.dailyWage is int && data.dailyWage >= 0 && data.dailyWage <= 10000000 &&
+             data.workerStatus is string && isValidWorkerStatus(data.workerStatus) &&
+             (!('assignedProjectId' in data) || (data.assignedProjectId is string && data.assignedProjectId.size() <= 128)) &&
+             (!('assignedProjectName' in data) || (data.assignedProjectName is string && data.assignedProjectName.size() <= 80)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSchedule(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.projectId) &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 80 &&
+             isValidId(data.workerId) &&
+             data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 60 &&
+             data.workerSpecialty is string && isValidWorkerSpecialty(data.workerSpecialty) &&
+             data.workDate is string && data.workDate.size() == 10 && data.workDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.shiftLabel is string && isValidShiftLabel(data.shiftLabel) &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120 &&
+             data.attendanceStatus is string && isValidAttendanceStatus(data.attendanceStatus) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProgressLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.projectId) &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.progressAfter is int && data.progressAfter >= 0 && data.progressAfter <= 100 &&
+             data.workerCount is int && data.workerCount >= 0 && data.workerCount <= 200 &&
+             data.milestoneTag is string && isValidMilestoneTag(data.milestoneTag) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      match /projects/{projectId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'status', 'progressPercent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'location', 'clientName', 'status', 'progressPercent', 'targetDate', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidProject(incoming(), userId) &&
+                         existing().status != 'COMPLETED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['progressPercent', 'status', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'clientName', 'status', 'progressPercent', 'targetDate', 'notes', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /workers/{workerId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(workerId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(workerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'specialty', 'dailyWage', 'workerStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'specialty', 'phone', 'dailyWage', 'workerStatus', 'assignedProjectId', 'assignedProjectName', 'createdAt', 'updatedAt']) &&
+                         isValidWorker(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(workerId) &&
+                         isValidWorker(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['workerStatus', 'assignedProjectId', 'assignedProjectName', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'specialty', 'phone', 'dailyWage', 'workerStatus', 'assignedProjectId', 'assignedProjectName', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(workerId);
+      }
+
+      match /schedules/{scheduleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(scheduleId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(scheduleId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'projectName', 'workerId', 'workerName', 'workerSpecialty', 'workDate', 'shiftLabel', 'taskTitle', 'attendanceStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'projectName', 'workerId', 'workerName', 'workerSpecialty', 'workDate', 'shiftLabel', 'taskTitle', 'attendanceStatus', 'createdAt', 'updatedAt']) &&
+                         isValidSchedule(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId)) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/workers/$(incoming().workerId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(scheduleId) &&
+                         isValidSchedule(incoming(), userId) &&
+                         existing().attendanceStatus != 'SELESAI' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().workerId == existing().workerId && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['attendanceStatus', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['taskTitle', 'workDate', 'shiftLabel', 'attendanceStatus', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(scheduleId);
+      }
+
+      match /progress_logs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'projectName', 'title', 'authorName', 'progressAfter', 'workerCount', 'milestoneTag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'projectName', 'title', 'description', 'authorName', 'progressAfter', 'workerCount', 'milestoneTag', 'createdAt', 'updatedAt']) &&
+                         isValidProgressLog(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidProgressLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'milestoneTag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

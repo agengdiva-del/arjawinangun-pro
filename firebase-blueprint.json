@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "Proyek konstruksi bangunan yang dilacak progres dan jadwalnya secara real-time.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik/mandor proyek (harus sama dengan request.auth.uid)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama proyek konstruksi (1-80 karakter)."
+        },
+        "location": {
+          "type": "string",
+          "description": "Alamat atau lokasi proyek (0-120 karakter)."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Nama pemilik/klien proyek (0-80 karakter)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PLANNING", "ACTIVE", "PAUSED", "COMPLETED"],
+          "description": "Status proyek konstruksi."
+        },
+        "progressPercent": {
+          "type": "integer",
+          "description": "Persentase progres proyek (0 sampai 100)."
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "Tanggal target selesai proyek (YYYY-MM-DD)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan tambahan proyek (0-400 karakter)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dokumen via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Data tukang bangunan, keahlian, upah harian, dan status penugasan lapangan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID mandor/pemilik akun."
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama lengkap atau panggilan tukang (1-60 karakter)."
+        },
+        "specialty": {
+          "type": "string",
+          "enum": ["MANDOR", "TUKANG_BATU", "TUKANG_KAYU", "TUKANG_BESI", "TUKANG_LISTRIK", "TUKANG_CAT", "KENEK"],
+          "description": "Keahlian utama tukang bangunan."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Nomor telepon/WhatsApp tukang (0-25 karakter)."
+        },
+        "dailyWage": {
+          "type": "integer",
+          "description": "Upah harian dalam Rupiah (0-10000000)."
+        },
+        "workerStatus": {
+          "type": "string",
+          "enum": ["AVAILABLE", "ON_SITE", "OFF_DUTY"],
+          "description": "Status ketersediaan tukang saat ini."
+        },
+        "assignedProjectId": {
+          "type": "string",
+          "description": "ID proyek tempat tukang bertugas saat ini (opsional)."
+        },
+        "assignedProjectName": {
+          "type": "string",
+          "description": "Nama proyek tempat tukang bertugas saat ini (opsional)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dokumen via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "specialty", "dailyWage", "workerStatus", "createdAt", "updatedAt"]
+    },
+    "WorkSchedule": {
+      "title": "WorkSchedule",
+      "description": "Jadwal kerja harian tukang bangunan pada proyek tertentu.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID mandor/pemilik akun."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Referensi ID proyek."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Nama proyek."
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Referensi ID tukang."
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Nama tukang."
+        },
+        "workerSpecialty": {
+          "type": "string",
+          "description": "Keahlian tukang."
+        },
+        "workDate": {
+          "type": "string",
+          "description": "Tanggal kerja format YYYY-MM-DD."
+        },
+        "shiftLabel": {
+          "type": "string",
+          "enum": ["PAGI_SORE", "LEMBUR", "SETENGAH_HARI"],
+          "description": "Jenis shift kerja."
+        },
+        "taskTitle": {
+          "type": "string",
+          "description": "Deskripsi tugas pekerjaan harian (1-120 karakter)."
+        },
+        "attendanceStatus": {
+          "type": "string",
+          "enum": ["SCHEDULED", "HADIR", "IZIN", "SELESAI"],
+          "description": "Status kehadiran/penyelesaian shift."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dokumen via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "projectId", "projectName", "workerId", "workerName", "workerSpecialty", "workDate", "shiftLabel", "taskTitle", "attendanceStatus", "createdAt", "updatedAt"]
+    },
+    "ProgressLog": {
+      "title": "ProgressLog",
+      "description": "Catatan progres pekerjaan lapangan real-time per proyek.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID mandor/pemilik akun."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Referensi ID proyek."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Nama proyek."
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul pembaruan progres (1-100 karakter)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Rincian pekerjaan lapangan (0-500 karakter)."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Nama pelapor/mandor (1-60 karakter)."
+        },
+        "progressAfter": {
+          "type": "integer",
+          "description": "Persentase progres proyek setelah pembaruan (0-100)."
+        },
+        "workerCount": {
+          "type": "integer",
+          "description": "Jumlah tukang yang terlibat (0-200)."
+        },
+        "milestoneTag": {
+          "type": "string",
+          "enum": ["PONDASI", "STRUKTUR", "DINDING", "ATAP", "MEP", "FINISHING"],
+          "description": "Kategori tahapan konstruksi."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dokumen via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "projectId", "projectName", "title", "authorName", "progressAfter", "workerCount", "milestoneTag", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Koleksi proyek bangunan milik pengguna."
+    },
+    "/users/{userId}/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Koleksi tukang bangunan yang dikelola pengguna."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/WorkSchedule" },
+      "description": "Koleksi jadwal kerja harian tukang."
+    },
+    "/users/{userId}/progress_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ProgressLog" },
+      "description": "Koleksi log progres proyek lapangan secara real-time."
+    }
+  }
+}

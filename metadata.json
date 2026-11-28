@@ -1,0 +1,6 @@
+{
+  "name": "Arjawinangun Pro",
+  "description": "Aplikasi manajemen tukang bangunan untuk melacak jadwal kerja dan progres proyek konstruksi secara real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
