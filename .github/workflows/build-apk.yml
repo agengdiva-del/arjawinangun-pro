@@ -45,9 +45,9 @@ jobs:
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug --stacktrace
+            ./gradlew assembleDebug --no-configuration-cache --stacktrace
           else
-            gradle assembleDebug --stacktrace
+            gradle assembleDebug --no-configuration-cache --stacktrace
           fi
 
       - name: Upload Debug APK artifact
